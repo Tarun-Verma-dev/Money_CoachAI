@@ -58,7 +58,8 @@ The root [render.yaml](./render.yaml) defines a Node web service that runs
 2. In Render, create a **Blueprint** from that repository and apply the
    `voice-money-coach-api` service.
 3. Enter `SARVAM_API_KEY`, `GEMINI_API_KEY`, `MONGODB_URI`, and
-   `PUSH_SCHEDULER_SECRET` in Render's secret prompts. MongoDB stores registered
+   `PUSH_SCHEDULER_SECRET` in Render's secret prompts. The Blueprint allows the
+   deployed frontend origin in `CORS_ALLOWED_ORIGINS`. MongoDB stores registered
    push devices and up to 100 saved payments per device. The mobile app still
    stores its complete expense history locally.
 4. After the service is live, test `https://<your-service>.onrender.com/api/health`.

@@ -11,6 +11,7 @@ import {
 import { summarizeCoachContext, validateCoachRequest } from "./coachContext.js";
 import { Expense, Payment, PushDevice } from "./models.js";
 import { decodePcm16MonoWav } from "./wavAudio.js";
+import { createCorsMiddleware } from "./cors.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -33,6 +34,8 @@ const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 });
+
+app.use(createCorsMiddleware(process.env.CORS_ALLOWED_ORIGINS));
 
 function waitForExistingApi() {
   return new Promise((resolve) => {
