@@ -34,7 +34,16 @@ export function getVoiceForLanguage(voices, language) {
   );
 }
 
+export function cleanSpeechText(text) {
+  return String(text ?? "")
+    .replace(/(\d)\s*\*\s*(\d)/g, "$1 times $2")
+    .replace(/[*•★☆⭐🌟🌠✨✦✧💫]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function configureSpeechUtterance(utterance, language, voices) {
+  utterance.text = cleanSpeechText(utterance.text);
   utterance.lang = language;
   const voice = getVoiceForLanguage(voices, language);
   if (voice) utterance.voice = voice;

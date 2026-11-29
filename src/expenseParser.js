@@ -65,6 +65,47 @@ const NUMBER_WORDS = {
   dhai: 2.5,
   sava: 1.25,
   sawa: 1.25,
+  एक: 1,
+  दो: 2,
+  तीन: 3,
+  चार: 4,
+  पाँच: 5,
+  पांच: 5,
+  छह: 6,
+  छः: 6,
+  सात: 7,
+  आठ: 8,
+  नौ: 9,
+  दस: 10,
+  ग्यारह: 11,
+  बारह: 12,
+  तेरह: 13,
+  चौदह: 14,
+  पंद्रह: 15,
+  सोलह: 16,
+  सत्रह: 17,
+  अठारह: 18,
+  उन्नीस: 19,
+  बीस: 20,
+  इक्कीस: 21,
+  बाईस: 22,
+  तेईस: 23,
+  चौबीस: 24,
+  पच्चीस: 25,
+  तीस: 30,
+  चालीस: 40,
+  पचास: 50,
+  साठ: 60,
+  सत्तर: 70,
+  अस्सी: 80,
+  नब्बे: 90,
+  सौ: 100,
+  हजार: 1000,
+  हज़ार: 1000,
+  डेढ़: 1.5,
+  आधा: 0.5,
+  ढाई: 2.5,
+  सवा: 1.25,
 };
 
 const CATEGORIES = [
@@ -81,7 +122,12 @@ const CATEGORIES = [
       "samosa",
       "food",
       "khana",
+      "खाना",
       "nashta",
+      "नाश्ता",
+      "चाय",
+      "कॉफी",
+      "समोसा",
       "restaurant",
     ],
   },
@@ -94,8 +140,12 @@ const CATEGORIES = [
       "vegetable",
       "vegetables",
       "doodh",
+      "दूध",
       "milk",
       "atta",
+      "आटा",
+      "सब्ज़ी",
+      "सब्जी",
       "kirana",
     ],
   },
@@ -142,6 +192,8 @@ const ITEM_FILLERS = new Set([
   "ke",
   "pe",
   "par",
+  "per",
+  "with",
   "mein",
   "me",
   "aaj",
@@ -218,11 +270,20 @@ function parseDate(text, today) {
 }
 
 function tokenize(text) {
-  return Array.from(text.matchAll(/\d[\d,]*(?:\.\d+)?|[\p{L}]+/gu), (match) => ({
-    value: match[0].toLowerCase(),
-    start: match.index,
-    end: match.index + match[0].length,
-  }));
+  return Array.from(
+    text.matchAll(
+      /[0-9\u0966-\u096f][0-9\u0966-\u096f,]*(?:\.[0-9\u0966-\u096f]+)?|[\p{L}\p{M}]+/gu
+    ),
+    (match) => ({
+      value: match[0]
+        .toLowerCase()
+        .replace(/[०-९]/g, (digit) =>
+          String(digit.charCodeAt(0) - "०".charCodeAt(0))
+        ),
+      start: match.index,
+      end: match.index + match[0].length,
+    })
+  );
 }
 
 function numberValue(token) {
@@ -276,7 +337,7 @@ export function findAmount(text) {
 }
 
 function inferCategory(item) {
-  const words = new Set(item.toLowerCase().split(/[^\p{L}]+/u));
+  const words = new Set(item.toLowerCase().split(/[^\p{L}\p{M}]+/u));
   const match = CATEGORIES.find((category) =>
     category.words.some((word) => words.has(word))
   );
@@ -292,8 +353,9 @@ function inferItem(text, amount) {
     .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/gi, " ")
     .replace(/\b(spent|spend|paid|pay|kharch|kiya|kiye|kharche)\b/gi, " ")
     .replace(/\b(rupees?|rupaye|rupay|rupiya|rs|inr|bucks)\b/gi, " ")
-    .replace(/\b(and|then|aur|phir|for|on|a|an|ka|ki|ke|pe|par|mein|me|of)\b/gi, " ")
-    .replace(/[^\p{L}\s'-]/gu, " ")
+    .replace(/\b(and|then|aur|phir|for|on|a|an|ka|ki|ke|pe|par|per|mein|me|of|with)\b/gi, " ")
+    .replace(/(?:^|\s)(?:पर|पे|में|को|रुपये?|रुपया|रुपए|रूपये|रूपया|आज|कल|खर्च|किया|की|का|के)(?=\s|$)/gu, " ")
+    .replace(/[^\p{L}\p{M}\s'-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 

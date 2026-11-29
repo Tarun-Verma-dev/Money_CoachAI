@@ -22,6 +22,36 @@ test("parses dedh sau as 150", () => {
   assert.equal(parseExpenseTranscript("chai pe dedh sau rupaye", TODAY)[0].amount, 150);
 });
 
+test("removes the spoken price connector from the expense name", () => {
+  assert.deepEqual(parseExpenseTranscript("chai per ₹20", TODAY), [
+    {
+      amount: 20,
+      item: "chai",
+      category: "Food & drink",
+      date: TODAY,
+    },
+  ]);
+});
+
+test("parses Hindi-script item names, amounts, and Devanagari digits", () => {
+  assert.deepEqual(parseExpenseTranscript("चाय पर बीस रुपये", TODAY), [
+    {
+      amount: 20,
+      item: "चाय",
+      category: "Food & drink",
+      date: TODAY,
+    },
+  ]);
+  assert.deepEqual(parseExpenseTranscript("चाय पर ₹२०", TODAY), [
+    {
+      amount: 20,
+      item: "चाय",
+      category: "Food & drink",
+      date: TODAY,
+    },
+  ]);
+});
+
 test("parses English numerals and yesterday", () => {
   assert.deepEqual(
     parseExpenseTranscript("Spent 450 on groceries yesterday", TODAY),

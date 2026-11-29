@@ -2,12 +2,33 @@ import "dotenv/config";
 import express from "express";
 import multer from "multer";
 import mongoose from "mongoose";
+import { dispatchDueReminders } from "./pushReminderWorker.js";
+import {
+  hashDeviceSecret,
+  isValidSchedulerAuthorization,
+  normalizePushSyncRequest,
+} from "./pushNotifications.js";
 import { summarizeCoachContext, validateCoachRequest } from "./coachContext.js";
-import { Expense, Payment } from "./models.js";
+import { Expense, Payment, PushDevice } from "./models.js";
 import { decodePcm16MonoWav } from "./wavAudio.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
+const HINDI_EXPENSE_KEYTERMS = [
+  "चाय",
+  "chai",
+  "पर",
+  "रुपये",
+  "सब्ज़ी",
+  "किराना",
+  "दूध",
+  "नाश्ता",
+  "किराया",
+  "ऑटो",
+  "पेट्रोल",
+  "रिचार्ज",
+  "ईएमआई",
+];
 const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
@@ -68,9 +89,13 @@ app.post(
         new Blob([audioFile.buffer], { type: audioFile.mimetype }),
         audioFile.originalname
       );
-      form.set("model", process.env.SARVAM_STT_MODEL ?? "saaras:v4");
+      const model = process.env.SARVAM_STT_MODEL ?? "saaras:v4";
+      form.set("model", model);
       form.set("mode", "codemix");
       const requestedLanguage = request.query.language;
+      if (requestedLanguage === "hi-IN" && model === "saaras:v4") {
+        form.set("keyterms", JSON.stringify(HINDI_EXPENSE_KEYTERMS));
+      }
       form.set(
         "language_code",
         requestedLanguage === "hi-IN" || requestedLanguage === "en-IN"
@@ -274,6 +299,84 @@ app.post("/api/payments", requireDatabase, async (request, response, next) => {
   try {
     const payment = await Payment.create(request.body);
     response.status(201).json(payment);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put(
+  "/api/push/devices/:deviceId",
+  requireDatabase,
+  async (request, response, next) => {
+    const parsed = normalizePushSyncRequest(request.body);
+    if ("error" in parsed) {
+      response.status(400).json({ error: parsed.error });
+      return;
+    }
+
+    const {
+      deviceId,
+      deviceSecret,
+      expoPushToken,
+      language,
+      timeZone,
+      payments,
+    } = parsed.value;
+    if (deviceId !== request.params.deviceId) {
+      response.status(400).json({ error: "Device ID does not match the request." });
+      return;
+    }
+
+    try {
+      const deviceSecretHash = hashDeviceSecret(deviceSecret);
+      const existing = await PushDevice.findOne({ deviceId })
+        .select("+deviceSecretHash")
+        .lean();
+      if (existing && !secretsMatch(existing.deviceSecretHash, deviceSecretHash)) {
+        response.status(401).json({ error: "Device authorization failed." });
+        return;
+      }
+
+      await PushDevice.findOneAndUpdate(
+        { deviceId },
+        {
+          $set: {
+            deviceSecretHash,
+            expoPushToken,
+            language,
+            timeZone,
+            payments,
+            enabled: true,
+            lastSyncedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true, runValidators: true }
+      );
+      response.json({ status: "registered" });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+app.post("/api/push/dispatch", requireDatabase, async (request, response, next) => {
+  const expectedSecret = process.env.PUSH_SCHEDULER_SECRET;
+  const authorization = request.get("authorization") ?? "";
+  const providedSecret = authorization.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+  if (!expectedSecret) {
+    response.status(503).json({
+      error: "Remote reminder scheduler is not configured.",
+    });
+    return;
+  }
+  if (!isValidSchedulerAuthorization(authorization, expectedSecret)) {
+    response.status(401).json({ error: "Scheduler authorization failed." });
+    return;
+  }
+
+  try {
+    const result = await dispatchDueReminders();
+    response.json(result);
   } catch (error) {
     next(error);
   }
