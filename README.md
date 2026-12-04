@@ -1,4 +1,4 @@
-# Rupee — Voice Money Coach
+# Rupee — Voice Money Coach 
 
 Rupee is an Expo mobile expense tracker with an Express API. The mobile app
 stores expenses, payments and budgets on-device with AsyncStorage. Sarvam
